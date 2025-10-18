@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>App SOS — Código Morse</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --accent:#ff4757; --muted:#9aa4b2; --glass: rgba(255,255,255,0.03);
+      --success:#28a745; --danger:#ff4d4f; --glass-2: rgba(255,255,255,0.02);
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0; background:linear-gradient(180deg,#071028 0%, #071827 100%); color:#e6eef6;}
+    .container{max-width:1000px; margin:28px auto; padding:20px;}
+    header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#ff7a90);display:flex;align-items:center;justify-content:center;font-weight:700;color:#071827}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:18px}
+    .card{background:var(--card);padding:14px;border-radius:12px;box-shadow:0 6px 20px rgba(2,6,23,0.6);}
+    label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+    textarea{width:100%;min-height:120px;padding:10px;border-radius:8px;border:1px solid var(--glass);background:transparent;color:inherit;resize:vertical}
+    select,input[type=range]{width:100%}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    button{background:linear-gradient(180deg,var(--accent),#ff7a90);border:none;padding:10px 12px;border-radius:8px;color:#071827;font-weight:700;cursor:pointer}
+    button.ghost{background:transparent;border:1px solid var(--glass);color:var(--muted);font-weight:600}
+    .small{padding:8px 10px;font-size:13px}
+    .muted{color:var(--muted);font-size:13px}
+    .status{display:flex;align-items:center;gap:10px;margin-top:12px}
+    .dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
+
+    /* Progress window */
+    .progress-window{display:flex;flex-direction:column;gap:10px;padding:12px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:10px}
+    .progress-bar{height:12px;background:var(--glass-2);border-radius:8px;overflow:hidden}
+    .progress-bar > i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent),#ff7a90)}
+    .current-symbol{font-size:28px;font-weight:800;letter-spacing:6px}
+    .meta{display:flex;justify-content:space-between;gap:8px}
+    .meta .col{flex:1}
+    .option-row{display:flex;gap:8px;align-items:center}
+    .feature-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+
+    /* Right column */
+    .right .card{position:sticky;top:24px}
+    .locale{display:flex;gap:8px}
+    .kbd{background:#081422;padding:6px 8px;border-radius:6px;border:1px solid var(--glass);font-family:monospace}
+
+    footer{margin-top:18px;color:var(--muted);font-size:13px}
+
+    /* Responsive */
+    @media(max-width:900px){.grid{grid-template-columns:1fr;}.right .card{position:static}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">SOS</div>
+        <div>
+          <h1>App SOS — Código Morse</h1>
+          <p class="lead">Transmita mensagens em código Morse com som, vibração e lanterna. Multilingue, sem limite de caracteres.</p>
+        </div>
+      </div>
+    </header>
+
+    <div class="grid">
+      <main class="card">
+        <label for="langSelect">Idioma / Language</label>
+        <div class="locale">
+          <select id="langSelect"></select>
+          <div style="width:8px"></div>
+          <div class="muted kbd" id="currentLang">PT-BR</div>
+        </div>
+
+        <div style="height:14px"></div>
+        <label for="inputText">Mensagem (sem limite de caracteres)</label>
+        <textarea id="inputText" placeholder="Digite sua mensagem aqui..."></textarea>
+
+        <div class="controls">
+          <button id="encodeBtn" class="small">Encoder → Morse</button>
+          <button id="playBtn" class="small">Play</button>
+          <button id="pauseBtn" class="small ghost">Pause</button>
+          <button id="stopBtn" class="small ghost">Stop</button>
+          <button id="sosBtn" class="small ghost">Auto SOS</button>
+          <button id="shareBtn" class="small">Compartilhar</button>
+          <button id="copyMorseBtn" class="small ghost">Copiar Morse</button>
+        </div>
+
+        <div class="status">
+          <div class="dot" id="ledIndicator" title="Indicador de transmissão"></div>
+          <div class="muted" id="statusText">Pronto</div>
+        </div>
+
+        <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:12px 0">
+
+        <div class="progress-window" aria-live="polite">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div class="muted">Símbolo atual</div>
+              <div class="current-symbol" id="currentSymbol">—</div>
+            </div>
+            <div style="text-align:right">
+              <div class="muted">Progresso</div>
+              <div class="muted" id="progressText">0 / 0</div>
+            </div>
+          </div>
+
+          <div class="progress-bar" aria-hidden="false"><i id="progressFill"></i></div>
+
+          <div class="meta">
+            <div class="col">
+              <label class="muted">Velocidade (WPM)</label>
+              <input type="range" id="speedRange" min="5" max="40" value="12" />
+            </div>
+            <div class="col">
+              <label class="muted">Timbre / Volume</label>
+              <input type="range" id="volumeRange" min="0" max="1" step="0.01" value="0.5" />
+            </div>
+            <div class="col">
+              <label class="muted">Lanterna</label>
+              <div class="option-row"><input type="checkbox" id="useTorch" /><label for="useTorch" class="muted" style="margin-left:6px">Usar lanterna</label></div>
+            </div>
+          </div>
+
+          <div class="feature-list">
+            <div class="muted">Transmissão em: <span id="txMorse" style="font-family:monospace"></span></div>
+            <div class="muted">Morse (símbolos): <span id="morseSymbols" style="font-family:monospace"></span></div>
+            <div class="muted">Tocar som: <span id="beepStatus">ON</span> · Vibrar: <span id="vibStatus">ON</span></div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px">
+          <label class="muted">Opções adicionais</label>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+            <button id="copyPlainBtn" class="ghost small">Copiar texto</button>
+            <button id="exportBtn" class="small">Exportar Morse (texto)</button>
+            <button id="vibrateBtn" class="small ghost">Testar Vibração</button>
+            <button id="torchTestBtn" class="small ghost">Testar Lanterna</button>
+            <button id="clearBtn" class="small ghost">Limpar</button>
+          </div>
+        </div>
+
+      </main>
+
+      <aside class="right">
+        <div class="card">
+          <h3 style="margin-top:0">Ajuda rápida</h3>
+          <p class="muted">O app transforma sua mensagem em código Morse e transmite símbolo a símbolo. Use a lanterna do dispositivo para enviar sinais visuais (requer navegador que suporte torch). Em dispositivos sem lanterna, o app pisca a tela como alternativa.</p>
+
+          <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:12px 0">
+
+          <div>
+            <label class="muted">Escolha de idioma (exemplos)</label>
+            <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+              <button class="ghost small" data-lang="pt-BR">Português (PT-BR)</button>
+              <button class="ghost small" data-lang="en-US">English (EN)</button>
+              <button class="ghost small" data-lang="es-ES">Español (ES)</button>
+              <button class="ghost small" data-lang="fr-FR">Français (FR)</button>
+            </div>
+          </div>
+
+          <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:12px 0">
+
+          <div>
+            <label class="muted">Funcionalidades úteis adicionadas</label>
+            <ul class="muted">
+              <li>Auto SOS (loop) e botão Stop</li>
+              <li>Sem limite de caracteres/textarea</li>
+              <li>Compartilhar via Web Share API</li>
+              <li>Copiar Morse/Texto</li>
+              <li>Testes de vibração e lanterna</li>
+              <li>Indicador visual e barra de progresso</li>
+            </ul>
+          </div>
+
+        </div>
+      </aside>
+    </div>
+
+    <footer>
+      <div>Projeto educativo — use com responsabilidade. Compatibilidade de lanterna e vibração depende do navegador e do dispositivo móvel.</div>
+    </footer>
+  </div>
+
+  <script>
+    // ======== Recursos de tradução (multilingue) ========
+    const LOCALES = {
+      'pt-BR': { name:'Português (PT-BR)', play:'Play', pause:'Pausa', stop:'Parar', sos:'Auto SOS', share:'Compartilhar' },
+      'en-US': { name:'English (EN)', play:'Play', pause:'Pause', stop:'Stop', sos:'Auto SOS', share:'Share' },
+      'es-ES': { name:'Español (ES)', play:'Reproducir', pause:'Pausa', stop:'Detener', sos:'SOS Auto', share:'Compartir' },
+      'fr-FR': { name:'Français (FR)', play:'Jouer', pause:'Pause', stop:'Arrêter', sos:'SOS Auto', share:'Partager' }
+    };
+
+    // ======== Tabela Morse ========
+    const MORSE_TABLE = {
+      'A':'.-','B':'-...','C':'-.-.','D':'-..','E':'.','F':'..-.','G':'--.','H':'....','I':'..','J':'.---','K':'-.-','L':'.-..','M':'--','N':'-.','O':'---','P':'.--.','Q':'--.-','R':'.-.','S':'...','T':'-','U':'..-','V':'...-','W':'.--','X':'-..-','Y':'-.--','Z':'--..',
+      '0':'-----','1':'.----','2':'..---','3':'...--','4':'....-','5':'.....','6':'-....','7':'--...','8':'---..','9':'----.',
+      '.':'.-.-.-',',':'--..--','?':'..--..','!':'-.-.--','/':'-..-.','(':'-.--.',')':'-.--.-','&':'.-...',':':'---...',';':'-.-.-.','=':'-...-','+':'.-.-.','-':'-....-','_':'..--.-','"':'.-..-.',"'":'.----.'
+    };
+
+    // ======== Seletores ========
+    const langSelect = document.getElementById('langSelect');
+    const inputText = document.getElementById('inputText');
+    const encodeBtn = document.getElementById('encodeBtn');
+    const playBtn = document.getElementById('playBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const sosBtn = document.getElementById('sosBtn');
+    const shareBtn = document.getElementById('shareBtn');
+    const copyMorseBtn = document.getElementById('copyMorseBtn');
+    const txMorse = document.getElementById('txMorse');
+    const morseSymbols = document.getElementById('morseSymbols');
+    const currentSymbol = document.getElementById('currentSymbol');
+    const progressFill = document.getElementById('progressFill');
+    const progressText = document.getElementById('progressText');
+    const statusText = document.getElementById('statusText');
+    const ledIndicator = document.getElementById('ledIndicator');
+    const speedRange = document.getElementById('speedRange');
+    const volumeRange = document.getElementById('volumeRange');
+    const useTorch = document.getElementById('useTorch');
+    const beepStatus = document.getElementById('beepStatus');
+    const vibStatus = document.getElementById('vibStatus');
+
+    // Additional controls
+    const copyPlainBtn = document.getElementById('copyPlainBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const vibrateBtn = document.getElementById('vibrateBtn');
+    const torchTestBtn = document.getElementById('torchTestBtn');
+    const clearBtn = document.getElementById('clearBtn');
+
+    // Populate languages
+    Object.keys(LOCALES).forEach(code=>{
+      const opt = document.createElement('option'); opt.value=code; opt.textContent=LOCALES[code].name; langSelect.appendChild(opt);
+    });
+    langSelect.value = 'pt-BR';
+    document.getElementById('currentLang').textContent = langSelect.value;
+
+    // ======== State & Audio ========
+    let morseText = '';
+    let morseSymbolsArray = [];
+    let playIndex = 0;
+    let playing = false;
+    let paused = false;
+    let loopSOS = false;
+    let audioCtx = null;
+    let oscillator = null;
+    let gainNode = null;
+    let txStream = null; // camera stream for torch
+    let txTrack = null;
+
+    // Convert plain text to Morse representation (with '/' between words)
+    function textToMorse(str){
+      if(!str) return '';
+      // Normalize: uppercase and decompose accents
+      const norm = str.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase();
+      const words = norm.split(/\s+/);
+      const encodedWords = words.map(w=>{
+        const letters = Array.from(w);
+        return letters.map(ch=> MORSE_TABLE[ch] || '').filter(Boolean).join(' ');
+      }).filter(Boolean);
+      // join with 3-unit gap sign -> we use '/' to separate words
+      return encodedWords.join(' / ');
+    }
+
+    // Flatten morse into symbol array for timed playback (dot,dash,inter-element-gap,letter-gap,word-gap represented accordingly)
+    function morseToSymbols(morse){
+      // We'll return an array of objects: {type:'dot'|'dash'|'gap', label:'.'|'-'|' '|'/' }
+      const out = [];
+      const words = morse.split(' / ');
+      words.forEach((w, wi)=>{
+        const letters = w.split(' ');
+        letters.forEach((lt, li)=>{
+          const chars = Array.from(lt);
+          chars.forEach((c, ci)=>{
+            if(c === '.') out.push({type:'dot', label:'.'});
+            else if(c === '-') out.push({type:'dash', label:'-'});
+            // inter-element gap (between dot/dash in same letter)
+            if(ci < chars.length-1) out.push({type:'intra', label:''});
+          });
+          // letter gap (between letters)
+          if(li < letters.length-1) out.push({type:'letter', label:' '});
+        });
+        // word gap
+        if(wi < words.length-1) out.push({type:'word', label:'/'});
+      });
+      return out;
+    }
+
+    // Timing derived from WPM (words per minute). Standard PARIS method: dot = 1.2 / WPM seconds approx
+    function dotDurationSeconds(wpm){
+      return 1.2 / Number(wpm);
+    }
+
+    // Audio: create oscillator
+    function ensureAudio(){
+      if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if(!gainNode) gainNode = audioCtx.createGain();
+      gainNode.gain.value = Number(volumeRange.value);
+      gainNode.connect(audioCtx.destination);
+    }
+
+    function playTone(durationMs){
+      if(Number(volumeRange.value) <= 0) return;
+      try{
+        ensureAudio();
+        const o = audioCtx.createOscillator();
+        o.type = 'sine';
+        o.frequency.value = 600; // beep frequ
+        o.connect(gainNode);
+        o.start();
+        setTimeout(()=>{try{o.stop(); o.disconnect()}catch(e){}}, durationMs);
+      }catch(e){console.warn('Audio fail', e)}
+    }
+
+    // Torch control: requests camera and toggles torch if available
+    async function ensureTorch(){
+      if(txStream) return true;
+      if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+      try{
+        txStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        txTrack = txStream.getVideoTracks()[0];
+        return true;
+      }catch(e){console.warn('camera error', e); return false;}
+    }
+    async function setTorch(on){
+      if(!useTorch.checked) return; // user opted out
+      if(!txTrack){
+        const ok = await ensureTorch(); if(!ok) return;
+      }
+      try{
+        // Some browsers (Chrome Android) allow applyConstraints({advanced:[{torch:true}]})
+        await txTrack.applyConstraints({ advanced: [{ torch: on }] });
+      }catch(e){
+        // fallback: if not supported, we will flash the screen via CSS
+        document.body.style.background = on ? 'white' : '';
+        document.body.style.color = on ? '#071827' : '';
+      }
+    }
+
+    // Vibrate helper
+    function vibrate(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms); }catch(e){}
+    }
+
+    // Play sequence symbol-by-symbol
+    async function playSequence(){
+      if(playing) return; // prevent double
+      if(!morseSymbolsArray || morseSymbolsArray.length===0){ statusText.textContent = 'Nada para transmitir'; return; }
+      playing = true; paused = false; statusText.textContent = 'Transmitindo...'; ledIndicator.style.background = 'var(--accent)';
+      const wpm = Number(speedRange.value);
+      const dotSec = dotDurationSeconds(wpm);
+
+      while(playIndex < morseSymbolsArray.length && playing){
+        if(paused) { await new Promise(r=>setTimeout(r, 100)); continue; }
+        const item = morseSymbolsArray[playIndex];
+        // durations in ms
+        const dotMs = Math.round(dotSec * 1000);
+        const dashMs = dotMs * 3;
+        const intraGap = dotMs; // between dot/dash elements
+        const letterGap = dotMs * 3; // between letters
+        const wordGap = dotMs * 7;
+
+        // Update UI
+        currentSymbol.textContent = item.label || (item.type==='intra' ? '' : (item.type==='letter' ? ' ' : '/'));
+        progressText.textContent = (playIndex+1)+ ' / ' + morseSymbolsArray.length;
+        progressFill.style.width = Math.round(((playIndex+1)/morseSymbolsArray.length)*100) + '%';
+
+        if(item.type === 'dot'){
+          // sound
+          if(beepStatus.textContent === 'ON') playTone(dotMs);
+          if(vibStatus.textContent === 'ON') vibrate(80);
+          await setTorch(true);
+          await sleep(dotMs);
+          await setTorch(false);
+          // gap between elements
+          await sleep(intraGap);
+        }else if(item.type === 'dash'){
+          if(beepStatus.textContent === 'ON') playTone(dashMs);
+          if(vibStatus.textContent === 'ON') vibrate(150);
+          await setTorch(true);
+          await sleep(dashMs);
+          await setTorch(false);
+          await sleep(intraGap);
+        }else if(item.type === 'intra'){
+          await sleep(intraGap);
+        }else if(item.type === 'letter'){
+          await sleep(letterGap);
+        }else if(item.type === 'word'){
+          await sleep(wordGap);
+        }
+
+        playIndex++;
+      }
+
+      if(playIndex >= morseSymbolsArray.length){
+        // ended
+        statusText.textContent = 'Transmissão finalizada';
+        ledIndicator.style.background = 'var(--muted)';
+        playing = false; playIndex = 0;
+        currentSymbol.textContent = '—';
+        progressFill.style.width = '0%';
+        progressText.textContent = '0 / 0';
+        if(loopSOS && loopSOS === true){
+          // restart after short pause
+          await sleep(500);
+          startSOSLoop();
+        }
+      }
+    }
+
+    function sleep(ms){ return new Promise(r=>setTimeout(r, ms)); }
+
+    // Controls
+    encodeBtn.addEventListener('click', ()=>{
+      morseText = textToMorse(inputText.value);
+      txMorse.textContent = morseText || '(vazio)';
+      morseSymbolsArray = morseToSymbols(morseText);
+      morseSymbols.textContent = morseSymbolsArray.map(s=>s.label|| (s.type==='intra'?'.':s.type)).join(' ');
+      statusText.textContent = 'Codificado';
+    });
+
+    playBtn.addEventListener('click', async ()=>{
+      // start
+      if(!morseText) { morseText = textToMorse(inputText.value); txMorse.textContent = morseText; morseSymbolsArray = morseToSymbols(morseText); }
+      if(!morseSymbolsArray || morseSymbolsArray.length===0){ statusText.textContent = 'Nada para transmitir'; return; }
+      // ensure audio context resumed on user gesture
+      if(audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+      playing = false; paused = false; playIndex = 0; loopSOS = false; await playSequence();
+    });
+
+    pauseBtn.addEventListener('click', ()=>{
+      paused = !paused; pauseBtn.textContent = paused ? LOCALES[langSelect.value].play : LOCALES[langSelect.value].pause;
+      statusText.textContent = paused ? 'Pausado' : 'Transmitindo...';
+    });
+
+    stopBtn.addEventListener('click', async ()=>{
+      playing = false; paused = false; loopSOS = false; playIndex = 0; statusText.textContent = 'Parado'; ledIndicator.style.background = 'var(--muted)'; currentSymbol.textContent='—'; progressFill.style.width='0%';
+      // turn torch off if active
+      try{ if(txTrack) await txTrack.applyConstraints({advanced:[{torch:false}]}); }catch(e){}
+      // stop camera stream
+      if(txStream){ txStream.getTracks().forEach(t=>t.stop()); txStream = null; txTrack = null; }
+    });
+
+    function startSOSLoop(){
+      loopSOS = true;
+      // set message to SOS
+      inputText.value = 'SOS';
+      morseText = textToMorse('SOS'); txMorse.textContent = morseText; morseSymbolsArray = morseToSymbols(morseText);
+      playSequence();
+    }
+
+    sosBtn.addEventListener('click', ()=>{
+      if(loopSOS){ loopSOS = false; statusText.textContent='Loop SOS parado'; }
+      else startSOSLoop();
+    });
+
+    // Share
+    shareBtn.addEventListener('click', async ()=>{
+      const payload = {text: inputText.value, morse: morseText};
+      if(navigator.share){
+        try{ await navigator.share({title:'Mensagem SOS', text: inputText.value}); }
+        catch(e){ console.warn('share failed', e); }
+      }else{ // fallback to copy
+        await navigator.clipboard.writeText(`MENSAGEM: ${inputText.value}\nMORSE: ${morseText}`);
+        alert('Conteúdo copiado para área de transferência (fallback)');
+      }
+    });
+
+    copyMorseBtn.addEventListener('click', async ()=>{
+      if(!morseText) morseText = textToMorse(inputText.value);
+      await navigator.clipboard.writeText(morseText || '');
+      statusText.textContent = 'Morse copiado';
+    });
+
+    copyPlainBtn.addEventListener('click', async ()=>{ await navigator.clipboard.writeText(inputText.value || ''); statusText.textContent='Texto copiado'; });
+    exportBtn.addEventListener('click', ()=>{ const blob = new Blob([morseText || ''], {type:'text/plain'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='morse.txt'; a.click(); URL.revokeObjectURL(url); });
+
+    vibrateBtn.addEventListener('click', ()=>{ vibrate(200); statusText.textContent='Vibração enviada (se suportado)'; });
+    torchTestBtn.addEventListener('click', async ()=>{ await ensureTorch(); await setTorch(true); await sleep(300); await setTorch(false); statusText.textContent='Teste de lanterna concluído (se suportado)'; });
+    clearBtn.addEventListener('click', ()=>{ inputText.value=''; morseText=''; morseSymbolsArray=[]; txMorse.textContent=''; morseSymbols.textContent=''; statusText.textContent='Limpo'; });
+
+    // language switching UI
+    langSelect.addEventListener('change', ()=>{
+      document.getElementById('currentLang').textContent = langSelect.value;
+      // update some labels
+      playBtn.textContent = LOCALES[langSelect.value].play;
+      pauseBtn.textContent = LOCALES[langSelect.value].pause;
+      stopBtn.textContent = LOCALES[langSelect.value].stop;
+      sosBtn.textContent = LOCALES[langSelect.value].sos;
+      shareBtn.textContent = LOCALES[langSelect.value].share;
+    });
+
+    // small helper: allow clicking example language buttons in aside
+    document.querySelectorAll('.right .card button[data-lang]').forEach(b=>b.addEventListener('click', ()=>{ langSelect.value = b.dataset.lang; langSelect.dispatchEvent(new Event('change')); }));
+
+    // set initial labels
+    playBtn.textContent = LOCALES[langSelect.value].play;
+    pauseBtn.textContent = LOCALES[langSelect.value].pause;
+    stopBtn.textContent = LOCALES[langSelect.value].stop;
+    sosBtn.textContent = LOCALES[langSelect.value].sos;
+    shareBtn.textContent = LOCALES[langSelect.value].share;
+
+    // WPM -> update description
+    speedRange.addEventListener('input', ()=>{ document.querySelector('#speedRange').title = speedRange.value + ' WPM'; });
+    volumeRange.addEventListener('input', ()=>{ if(gainNode) gainNode.gain.value = Number(volumeRange.value); });
+
+    // toggle beep/vib states (click on labels to toggle)
+    beepStatus.addEventListener('click', ()=>{ beepStatus.textContent = beepStatus.textContent==='ON' ? 'OFF' : 'ON'; });
+    vibStatus.addEventListener('click', ()=>{ vibStatus.textContent = vibStatus.textContent==='ON' ? 'OFF' : 'ON'; });
+
+    // Cleanup on unload
+    window.addEventListener('beforeunload', ()=>{ if(txStream) txStream.getTracks().forEach(t=>t.stop()); if(audioCtx) audioCtx.close(); });
+
+    // Initialize with placeholder example
+    inputText.value = 'Socorro! Preciso de ajuda.';
+    encodeBtn.click();
+
+    // Accessibility: keyboard shortcuts
+    window.addEventListener('keydown', (e)=>{
+      if(e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { playBtn.click(); }
+      if(e.key === ' ') { e.preventDefault(); pauseBtn.click(); }
+    });
+
+  </script>
+</body>
+</html>
